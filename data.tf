@@ -55,6 +55,38 @@ data "aws_iam_policy_document" "dynamic_policy" {
       }
     }
   }
+
+  # Deny opcional: bloquea el uso criptografico a principales que coincidan con
+  # los patrones de ARN. La administracion de la clave no se ve afectada.
+  dynamic "statement" {
+    for_each = each.value.deny_crypto_use == null ? [] : [each.value.deny_crypto_use]
+    content {
+      sid       = statement.value.sid
+      effect    = "Deny"
+      actions   = ["kms:Decrypt", "kms:Encrypt", "kms:ReEncrypt*", "kms:GenerateDataKey*", "kms:CreateGrant"]
+      resources = ["*"]
+      principals {
+        type        = "AWS"
+        identifiers = ["*"]
+      }
+
+      condition {
+        test     = "ArnLike"
+        variable = "aws:PrincipalArn"
+        values   = statement.value.principal_arn_patterns
+      }
+
+      # Excepciones: se permite el uso cuando la llamada llega via estos servicios
+      dynamic "condition" {
+        for_each = length(statement.value.except_via_services) > 0 ? [1] : []
+        content {
+          test     = "StringNotEquals"
+          variable = "kms:ViaService"
+          values   = statement.value.except_via_services
+        }
+      }
+    }
+  }
 }
 
 data "aws_iam_policy_document" "combined" {

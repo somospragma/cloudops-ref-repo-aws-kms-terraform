@@ -52,13 +52,18 @@ variable "kms_config" {
       effect      = string
       type        = string
       identifiers = list(string)
-      condition = list(object({
+      condition = optional(list(object({
         test     = string
         variable = string
         values   = list(string)
-      }))
+      })), [])
     }))
     additional_tags = optional(map(string), {})
+    deny_crypto_use = optional(object({
+      sid                    = optional(string, "DenyCryptoUseByPrincipalArn")
+      principal_arn_patterns = list(string)
+      except_via_services    = optional(list(string), [])
+    }), null)
   }))
   
   validation {
@@ -75,5 +80,16 @@ variable "kms_config" {
       v.enable_key_rotation == true
     ])
     error_message = "La rotación de claves debe estar habilitada para todas las claves KMS por motivos de seguridad."
+  }
+
+  validation {
+    condition = alltrue([
+      for k, v in var.kms_config :
+      v.deny_crypto_use == null ? true : (
+        length(v.deny_crypto_use.principal_arn_patterns) > 0 &&
+        alltrue([for p in v.deny_crypto_use.principal_arn_patterns : startswith(p, "arn:aws")])
+      )
+    ])
+    error_message = "deny_crypto_use.principal_arn_patterns no puede estar vacio y solo admite ARNs (arn:aws...)."
   }
 }

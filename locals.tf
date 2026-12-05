@@ -9,4 +9,17 @@ locals {
   kms_aliases = {
     for k, v in var.kms_config : k => "alias/${var.client}-${var.project}-${var.environment}-kms-${k}"
   }
+
+  # Statements que duplican o reemplazan EnableRootAccountPermissions
+  # (el modulo ya lo inyecta con kms:* para la cuenta y deploy_role_arn)
+  root_duplicates = flatten([
+    for k, v in var.kms_config : [
+      for s in v.statements : "${k}/${s.sid}"
+      if s.sid == "EnableRootAccountPermissions" || (
+        s.effect == "Allow" && s.type == "AWS" && length(s.condition) == 0 &&
+        length(setintersection(s.actions, ["kms:*", "*"])) > 0 &&
+        anytrue([for id in s.identifiers : can(regex("^(arn:aws[a-z-]*:iam::[0-9]{12}:root|[0-9]{12})$", id))])
+      )
+    ]
+  ])
 }

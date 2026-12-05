@@ -53,6 +53,7 @@ cloudops-ref-repo-aws-kms-terraform/
 ├── locals.tf         # Transformaciones y cálculos locales
 ├── data.tf           # Data sources para políticas y otros recursos
 ├── providers.tf      # Configuración de proveedores
+├── tests/            # Pruebas de política (terraform test)
 ├── README.md         # Documentación principal
 ├── CHANGELOG.md      # Historial de cambios
 └── sample/           # Ejemplos de implementación
@@ -71,7 +72,7 @@ cloudops-ref-repo-aws-kms-terraform/
 
 | Nombre | Versión |
 |--------|---------|
-| terraform | >= 1.0.0 |
+| terraform | >= 1.5.0 |
 | aws | >= 4.31.0 |
 
 ### Provider Configuration
@@ -163,16 +164,52 @@ variable "kms_config" {
       effect      = string        # "Allow" o "Deny"
       type        = string        # Tipo de principal (AWS, Service, etc.)
       identifiers = list(string)  # ARNs o identificadores de principales
-      condition = list(object({
+      condition = optional(list(object({  # Opcional, por defecto []
         test     = string        # Operador de condición
         variable = string        # Variable de condición
         values   = list(string)  # Valores para la condición
-      }))
+      })), [])
     }))
     additional_tags = optional(map(string), {})  # Etiquetas específicas para esta clave
+    deny_crypto_use = optional(object({          # Opcional, por defecto null (sin Deny)
+      sid                    = optional(string, "DenyCryptoUseByPrincipalArn")
+      principal_arn_patterns = list(string)      # Patrones ArnLike de aws:PrincipalArn
+      except_via_services    = optional(list(string), [])  # Valores de kms:ViaService exceptuados
+    }), null)
   }))
 }
 ```
+
+### Deny criptográfico opcional
+
+Con `deny_crypto_use` el módulo agrega a la política de la clave un statement `Deny` sobre `kms:Decrypt`, `kms:Encrypt`, `kms:ReEncrypt*`, `kms:GenerateDataKey*` y `kms:CreateGrant` para los principales cuyo ARN coincida con `principal_arn_patterns` (condición `ArnLike` sobre `aws:PrincipalArn`). Solo se bloquea el uso criptográfico: la administración de la clave no se ve afectada. Si se omite, la política generada es idéntica a la de v1.0.0.
+
+- `principal_arn_patterns` no puede estar vacío y solo admite ARNs (`arn:aws...`).
+- `except_via_services` permite el uso cuando la llamada llega a través de esos servicios (condición `StringNotEquals` sobre `kms:ViaService`).
+
+Ejemplo: impedir que los roles SSO de solo lectura usen la clave, excepto a través de CloudWatch Logs:
+
+```hcl
+kms_config = {
+  "logs" = {
+    description         = "Key for CloudWatch Logs"
+    enable_key_rotation = true
+    statements          = []
+    deny_crypto_use = {
+      principal_arn_patterns = [
+        "arn:aws:iam::*:role/aws-reserved/sso.amazonaws.com/*AWSReservedSSO_*ReadOnly*"
+      ]
+      except_via_services = ["logs.us-east-1.amazonaws.com"]
+    }
+  }
+}
+```
+
+El path del rol SSO puede incluir o no la región (`sso.amazonaws.com/` o `sso.amazonaws.com/<region>/`); el `*` tras `sso.amazonaws.com/` cubre ambos casos.
+
+### Statement root inyectado por el módulo
+
+El módulo siempre inyecta el statement `EnableRootAccountPermissions` (`kms:*` para la cuenta y para `deploy_role_arn` si se define). No declares en `statements` un statement equivalente (root con `kms:*`): es redundante y puede reemplazar al del módulo. El módulo incluye un `check` (`root_statement_duplicado`) que muestra una advertencia, sin bloquear el plan, cuando detecta esos statements.
 
 ### Valores de Salida
 

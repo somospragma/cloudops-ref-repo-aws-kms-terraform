@@ -19,3 +19,10 @@ resource "aws_kms_alias" "alias" {
   name          = local.kms_aliases[each.key]
   target_key_id = aws_kms_key.key[each.key].key_id
 }
+
+check "root_statement_duplicado" {
+  assert {
+    condition     = length(local.root_duplicates) == 0
+    error_message = "Statements que duplican o reemplazan EnableRootAccountPermissions (el modulo ya lo inyecta con kms:* para la cuenta y deploy_role_arn): ${join(", ", local.root_duplicates)}. Eliminelos."
+  }
+}

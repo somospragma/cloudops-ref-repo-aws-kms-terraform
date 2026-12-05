@@ -5,6 +5,18 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-04
+
+### Added
+- `deny_crypto_use` (opcional, por clave): statement `Deny` sobre las acciones criptográficas para principales que coincidan con patrones `ArnLike` de `aws:PrincipalArn`, con excepción opcional vía `kms:ViaService`
+- `check "root_statement_duplicado"`: advierte (sin bloquear) los statements que duplican o reemplazan `EnableRootAccountPermissions`
+- Pruebas de política con `terraform test` (`tests/policy.tftest.hcl`)
+
+### Changed
+- `statements[*].condition` ahora es opcional (por defecto `[]`)
+- `required_version >= 1.5.0` (requerido por `check`)
+- Sin cambios en la política generada si no se usa `deny_crypto_use`
+
 ## [1.0.1] - 2024-12-19
 
 ### Added
