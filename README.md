@@ -170,9 +170,13 @@ variable "kms_config" {
       }))
     }))
     additional_tags = optional(map(string), {})  # Etiquetas específicas para esta clave
+    key_usage                = optional(string, "ENCRYPT_DECRYPT")     # o "SIGN_VERIFY" para llaves de firma
+    customer_master_key_spec = optional(string, "SYMMETRIC_DEFAULT")   # asimétrico: ECC_NIST_P256, RSA_2048, ...
   }))
 }
 ```
+
+Una llave de firma (`SIGN_VERIFY`) es asimétrica: AWS no admite rotación automática, así que debe declararse `enable_key_rotation = false`. Las llaves simétricas siguen exigiendo rotación habilitada.
 
 ### Valores de Salida
 
