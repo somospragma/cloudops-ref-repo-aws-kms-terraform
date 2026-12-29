@@ -5,6 +5,11 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-08-21
+### Added
+- Campos opcionales `key_usage` y `customer_master_key_spec` en `kms_config` para crear llaves asimétricas de firma (`SIGN_VERIFY`). Por defecto siguen siendo `ENCRYPT_DECRYPT` y `SYMMETRIC_DEFAULT`, así que las llaves existentes no cambian.
+### Changed
+- La validación de rotación ahora exige rotación habilitada solo en llaves simétricas; las asimétricas deben declararla en `false` (AWS no la admite).
 ## [1.0.1] - 2024-12-19
 
 ### Added
